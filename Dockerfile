@@ -12,8 +12,8 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-di
 # Étape 2: Image finale pour l'application
 FROM php:8.3-fpm-alpine
 
-# Installer les extensions PHP nécessaires et les outils Postgres
-RUN apk add --no-cache postgresql-dev postgresql-client \
+# Installer les extensions PHP nécessaires et bash pour Render
+RUN apk add --no-cache postgresql-dev bash \
     && docker-php-ext-install pdo pdo_pgsql
 
 # Créer un utilisateur non-root
@@ -28,22 +28,21 @@ COPY --from=composer-build /app/vendor ./vendor
 # Copier le reste du code de l'application
 COPY . .
 
-# Créer les répertoires nécessaires et définir les permissions
+# Créer les répertoires nécessaires et définir les permissions - avant de changer d'utilisateur
 RUN mkdir -p storage/framework/{cache,data,sessions,testing,views} \
     && mkdir -p storage/logs \
     && mkdir -p bootstrap/cache \
     && chown -R laravel:laravel /var/www/html \
     && chmod -R 775 storage bootstrap/cache
 
-# Copier le script d'entrée
-COPY docker-entrypoint.sh /usr/local/bin/
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# Copier et rendre exécutable le script de démarrage
+COPY start.sh /usr/local/bin/start.sh
+RUN chmod +x /usr/local/bin/start.sh
 
-# Passer à l'utilisateur non-root
-USER laravel
+USER root
 
-# Exposer le port 8000
-EXPOSE 8000
+# Exposer le port 9000 (port par défaut de Render)
+EXPOSE 9000
 
-# Commande par défaut
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+# Commande par défaut pour Render
+CMD ["/usr/local/bin/start.sh"]
